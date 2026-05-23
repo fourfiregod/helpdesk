@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DarkDuck Support | 智能服务大厅</title>
+    <!-- 全球顶尖的 Tailwind CSS + Plus Jakarta Sans 大厂字体 + Lucide 图标 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;450;500;600;700&family=Fira+Code:wght@450;500&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+            background-color: #f8fafc;
+            /* 奢华的大厂微格细密网格底纹，高级感十足 */
+            background-image: radial-gradient(#e2e8f0 1.2px, transparent 1.2px);
+            background-size: 20px 20px;
+        }
+        .live-chat-header-shadow {
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+        }
+        .composer-shadow {
+            box-shadow: 0 10px 40px -6px rgba(15, 23, 42, 0.04), 0 0 1px 1px rgba(15, 23, 42, 0.02);
+        }
+        .bubble-ai-shadow {
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.015), 0 0 1px 0 rgba(15, 23, 42, 0.04);
+        }
+        .bubble-user-shadow {
+            box-shadow: 0 4px 14px rgba(79, 70, 229, 0.16);
+        }
+        .login-glow {
+            box-shadow: 0 20px 50px -12px rgba(79, 70, 229, 0.25);
+        }
+        .fadeIn {
+            animation: fadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<!-- 👑 全局视口物理锁死：h-screen, w-screen, overflow-hidden. 绝对不产生任何主页面的上下滚动！ -->
+<body class="text-slate-805 h-screen w-screen overflow-hidden flex flex-col bg-[#fafbfd] select-none">
+
+    <!-- 主页面面板大卡片，大厂 Claude3 网页白金风格 -->
+    <div class="flex-grow min-h-0 relative w-full h-full flex flex-col">
+        
+        <!-- 1️⃣ 顶部通栏大导航 Header (物理固定，不参与滚动) -->
+        <header class="flex-none h-16 border-b border-slate-150 bg-white flex items-center justify-between px-8 select-none z-50 live-chat-header-shadow shadow-sm">
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-600 text-white p-2.5 rounded-xl border border-indigo-500/10 shadow-sm shadow-indigo-555/15">
+                    <i data-lucide="duck" class="w-4.5 h-4.5 text-yellow-350"></i>
+                </div>
+                <div>
+                    <h1 class="text-sm font-bold text-slate-800 tracking-wider flex items-center gap-2">
+                        DARKDUCK SUPPORT <span class="bg-slate-100 text-slate-500 text-[10px] font-mono px-2 py-0.5 rounded-full border border-slate-200">v0.3.0</span>
+                    </h1>
+                    <p class="text-[10px] text-slate-450 font-semibold flex items-center gap-1 mt-0.5 select-none">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span> 智能流式助理与账户主权绑定在线
+                    </p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2 select-none">
+                <!-- 用户名徽标，显示当前登录身份 -->
+                <div id="usernameBadge" class="hidden flex items-center gap-1.5 bg-indigo-50 border border-indigo-100/50 text-[10px] text-indigo-750 font-bold px-3 py-1.5 rounded-xl">
+                    <i data-lucide="user" class="w-3.5 h-3.5 text-indigo-600"></i> <span id="currentUserDisplay">--</span>
+                </div>
+                <button onclick="toggleHud()" class="flex items-center gap-1.5 text-[10px] font-bold tracking-wide uppercase bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-500 px-3.5 py-1.5 rounded-xl transition-all">
+                    <i data-lucide="terminal" class="w-3.5 h-3.5"></i> <span id="hudBtnText">开启调试</span>
+                </button>
+                <button onclick="confirmReset()" title="退出登录并清除缓存" class="p-2 text-slate-450 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-100 rounded-xl transition-all duration-200 active:scale-90">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- 2️⃣ 调试专用 HUD 指标大面板 (固定在 Header 正下方，不参与任何滚动) -->
+        <div id="developerHud" class="hidden flex-none bg-slate-900 border-b border-slate-855 px-8 py-3 grid grid-cols-4 gap-4 text-[10px] text-slate-400 font-mono select-none z-40 transition-all duration-300">
+            <div>会话 ID: <span id="hudSessionId" class="text-indigo-400 font-semibold select-all">--</span></div>
+            <div>用户名: <span id="hudUser" class="text-sky-400 font-semibold select-all">--</span></div>
+            <div>意图判定: <span id="hudIntent" class="text-amber-400 font-semibold">--</span></div>
+            <div>图状态: <span id="hudStatus" class="text-rose-400 font-semibold text-rose-350 animate-pulse">--</span></div>
+        </div>
+
+        <!-- 3️⃣ 🏆 核心对话展示槽 —— 仅此区域可自由滚动 (Only this chat zone has scrollbar!) -->
+        <div class="flex-grow min-h-0 relative w-full bg-[#f8fafc]/40">
+            <!-- ── 🔐 极高阶滑屏登录遮罩，阻断未授权操作 ── -->
+            <div id="loginMask" class="absolute inset-0 bg-slate-950/20 backdrop-blur-md z-40 flex items-center justify-center p-4 transition-all duration-500">
+                <div class="w-full max-w-[420px] bg-white border border-slate-200 rounded-3xl p-8 text-center login-glow flex flex-col gap-6 fadeIn">
+                    <div class="flex flex-col items-center gap-3">
+                        <div class="bg-indigo-600 text-yellow-300 p-4 rounded-2xl shadow-lg shadow-indigo-500/20">
+                            <i data-lucide="key-round" class="w-8 h-8 text-yellow-305"></i>
+                        </div>
+                        <h2 class="text-lg font-bold text-slate-800 tracking-wider">大嘴鸭会员连线中心</h2>
+                        <p class="text-xs text-slate-450 leading-relaxed px-4">请输入您的唯一的会员名，系统将自动寻回专属您的 thread 会话，保障退款与特批工单极速进行且防篡改。</p>
+                    </div>
+                    
+                    <div class="flex flex-col gap-2">
+                        <input id="loginUsername" type="text" placeholder="输入会员名（如 customer_sun，大白鲨 等）" onkeydown="if(event.key==='Enter') executeAuthLogin()" class="bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/10 rounded-2xl px-5 py-4 text-sm text-slate-800 placeholder-slate-400 outline-none text-center font-semibold transition-all">
+                        <div class="text-[10px] text-slate-400">用户名将作为全局 thread_id 锁定凭证</div>
+                    </div>
+
+                    <button onclick="executeAuthLogin()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm py-4 rounded-2xl active:scale-95 transition-all select-none flex items-center justify-center gap-2 shadow-md">
+                        开启大嘴鸭高端连线 <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="chatBox" class="absolute inset-0 overflow-y-auto px-6 md:px-24 py-8 space-y-6">
+                <!-- 对话气泡由 JS 动态装载并且在此滚动槽内完成上下滚动 -->
+            </div>
+        </div>
+
+        <!-- 4️⃣ 封锁排队温润警报挡水条 (固定在最底输入框上方) -->
+        <div id="hitlGateBar" class="hidden flex-none px-6 md:px-24 py-3.5 bg-rose-50 border-y border-rose-100 text-rose-700 text-[11px] flex items-center justify-between select-none">
+            <span class="flex items-center gap-2 font-semibold">
+                <i data-lucide="shield-check" class="w-4.5 h-4.5 text-rose-500 animate-bounce"></i>
+                <span>账户安全受保中：当前退款金额超过系统自动退款线，主管已收到高危审批指令，正在核定凭证...</span>
+            </span>
+            <span class="text-[10px] text-rose-500 font-mono font-bold tracking-wider select-none">HITL GATE INTERCEPTS</span>
+        </div>
+
+        <!-- 5️⃣ 底部输入工作大 Composer 板块 (固定在视口最底部，不滚动) -->
+        <div class="flex-none p-6 md:px-24 bg-white border-t border-slate-150 shadow-[0_-8px_30px_rgba(0,0,0,0.015)]">
+            <div class="max-w-4xl mx-auto w-full flex flex-col gap-4">
+                
+                <!-- 💊 快捷药丸 Chip Tray -->
+                <div id="pillTray" class="flex flex-wrap gap-2.5 select-none text-[11px]">
+                    <button onclick="injectQuery('我的快递寄到美西地区大约要几天时间送达，需要什么包裹运送条款吗？')" class="font-medium tracking-wide text-slate-600 bg-slate-50 hover:bg-indigo-50 border border-slate-205 hover:border-indigo-300 hover:text-indigo-650 px-3.5 py-2.5 rounded-xl transition-all shadow-sm active:scale-95">
+                        📦 快递时效政策
+                    </button>
+                    <button onclick="injectQuery('商品质量有严重的破损问题，帮我快速退款35美元')" class="font-medium tracking-wide text-slate-600 bg-slate-50 hover:bg-indigo-50 border border-slate-205 hover:border-indigo-300 hover:text-indigo-650 px-3.5 py-2.5 rounded-xl transition-all shadow-sm active:scale-95">
+                        💳 $35美元小额直汇
+                    </button>
+                    <button onclick="injectQuery('鞋买错了不想要，帮我申请扣回退还140美元，工单 ORD-999')" class="font-medium tracking-wide text-slate-600 bg-slate-50 hover:bg-indigo-50 border border-slate-205 hover:border-indigo-300 hover:text-indigo-650 px-3.5 py-2.5 rounded-xl transition-all shadow-sm active:scale-95">
+                        ⚖️ $140美元大额审批
+                    </button>
+                    <button onclick="injectQuery('你们客服处理问题态度太糟糕了！必须向上面投诉你们！')" class="font-medium tracking-wide text-slate-600 bg-slate-50 hover:bg-indigo-50 border border-slate-205 hover:border-indigo-300 hover:text-indigo-650 px-3.5 py-2.5 rounded-xl transition-all shadow-sm active:scale-95">
+                        🚨 极速投诉通道
+                    </button>
+                </div>
+
+                <!-- 大厂复合式输入 Composer -->
+                <div class="relative flex items-center bg-slate-50 border border-slate-200 focus-within:bg-white focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-550/10 rounded-2xl composer-shadow transition-all duration-200 px-1 py-1">
+                    <input id="queryInput" type="text" placeholder="输入您对订单、商品尺码或者退款疑问..." onkeydown="if(event.key==='Enter') pushChatStream()" class="flex-1 bg-transparent text-sm text-slate-805 placeholder-slate-400 outline-none px-4.5 py-3.5 font-medium select-text">
+                    <button id="sendBtn" onclick="pushChatStream()" class="bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-200 disabled:text-slate-400 text-white p-3 rounded-xl transition-all active:scale-90 flex items-center justify-center shadow-md select-none shrink-0 font-bold">
+                        <i data-lucide="arrow-up" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                
+                <!-- 大厂微标页面页脚 -->
+                <div class="text-center text-[10px] text-slate-400 font-medium select-none tracking-wide">
+                    按回车 Enter 发送消息 · 极简化智控桌面支持中心
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ───────────────────── JS 流式打字客舱引擎 ───────────────────── -->
+    <script>
+        const API = "http://localhost:8000";
+        const LOCAL_STORAGE_KEY_SID = "__duck_hitl_sid";
+        const LOCAL_STORAGE_KEY_USER = "__duck_hitl_user";
+        
+        let localUser = null;
+        let activeSessionId = null;
+
+        // 封锁排队温润警报挡水条 (固定在最底输入框上方)
+        let isCheckingStatus = false;
+        let statusPollInterval = null;
+
+        function startStatusPolling(sid) {
+            if (statusPollInterval) return;
+            statusPollInterval = setInterval(async () => {
+                if (isCheckingStatus) return;
+                isCheckingStatus = true;
+                try {
+                    const resp = await fetch(`${API}/sessions/${sid}`);
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        updateHudConsole(data);
+                        if (data.status !== "AWAITING_HUMAN") {
+                            // 解锁！清除定时器，重新拉取历史以获取主管审批通过的回复
+                            clearInterval(statusPollInterval);
+                            statusPollInterval = null;
+                            addMessage("system", "🟢 人工审批已结束，连线通道已自动解锁激活！");
+                            syncRestoreHistory(true); // 传入 true 代表静默静载，不提示“正在连结”
+                        }
+                    }
+                } catch (e) {
+                    console.error("轮询会话状态异常:", e);
+                } finally {
+                    isCheckingStatus = false;
+                }
+            }, 3000);
+        }
+
+        function stopStatusPolling() {
+            if (statusPollInterval) {
+                clearInterval(statusPollInterval);
+                statusPollInterval = null;
+            }
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            lucide.createIcons();
+            
+            // ── 高级特色功能：在浏览器缓存中搜寻历史账密自愈恢复 ──
+            const savedSid = localStorage.getItem(LOCAL_STORAGE_KEY_SID);
+            const savedUser = localStorage.getItem(LOCAL_STORAGE_KEY_USER);
+
+            if (savedSid && savedUser) {
+                activeSessionId = savedSid;
+                localUser = savedUser;
+                
+                // 隐藏登录遮罩
+                document.getElementById("loginMask").classList.add("hidden");
+                document.getElementById("usernameBadge").classList.remove("hidden");
+                document.getElementById("currentUserDisplay").innerText = localUser.toUpperCase();
+                
+                console.log("检测到历史登录，自动激活连线通道", localUser, activeSessionId);
+                addMessage("system", "🔄 正在为您重连云端先前对局通道...");
+                syncRestoreHistory();
+            } else {
+                // 呈现滑屏大厂登录遮罩看板
+                document.getElementById("loginMask").classList.remove("hidden");
+                document.getElementById("usernameBadge").classList.add("hidden");
+            }
+        });
+
+        // ── 核心鉴权流：进行大厂 /auth/login 对齐 ──
+        async function executeAuthLogin() {
+            const loginUsername = document.getElementById("loginUsername");
+            const username = loginUsername.value.trim();
+            if (!username) {
+                alert("请输入大嘴鸭会员名后再开启体验！");
+                return;
+            }
+
+            try {
+                // POST 请求自救寻迹登录
+                const resp = await fetch(`${API}/auth/login`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username: username })
+                });
+
+                if (!resp.ok) {
+                    alert("登录失败，请核实主机服务是否连接？");
+                    return;
+                }
+
+                const data = await resp.json();
+                
+                // 塞入本地 LocalStorage 终身绑定！
+                activeSessionId = data.session_id;
+                localUser = data.username;
+                
+                localStorage.setItem(LOCAL_STORAGE_KEY_SID, activeSessionId);
+                localStorage.setItem(LOCAL_STORAGE_KEY_USER, localUser);
+
+                // 移除遮罩
+                document.getElementById("loginMask").classList.add("hidden");
+                document.getElementById("usernameBadge").classList.remove("hidden");
+                document.getElementById("currentUserDisplay").innerText = localUser.toUpperCase();
+
+                // 初始化或者恢复对局
+                if (data.message === "SUCCESS_RESUMED") {
+                    addMessage("system", `🔄 成功寻回属于您 [👤 ${localUser.toUpperCase()}] 的上轮对话！`);
+                    syncRestoreHistory();
+                } else {
+                    renderWelcomeScreen();
+                }
+
+            } catch (e) {
+                alert("连线鉴权发生异常: " + e.message);
+            }
+        }
+
+        // 格式化当前时分秒辅助算子
+        function getNowFormatTime() {
+            const now = new Date();
+            const pad = (n) => n.toString().padStart(2, '0');
+            return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+        }
+
+        function renderWelcomeScreen() {
+            document.getElementById("chatBox").innerHTML = "";
+            addMessage("system", `🟢 会话连线就绪 · ⏱️ ${getNowFormatTime()}`);
+            
+            const welcomeText = `您好，尊贵的大嘴鸭会员 [ ${localUser.toUpperCase()} ]！\n我是您的智能支持顾问。\n有什么我可以协助您的吗？\n\n您可以直接打字，或者点按下方为您准备的「测试药丸 Chips」直接启动流程：`;
+            addMessage("assistant", welcomeText, "System Welcome");
+        }
+
+        // 药丸 Chips 注入起跑
+        function injectQuery(queryText) {
+            document.getElementById("queryInput").value = queryText;
+            pushChatStream(); 
+        }
+
+        // 格式化时间串：接受 ISO 字符串或 null，返回 HH:MM:SS
+        // 老数据存的裸 UTC 没时区后缀 → 补 Z 强制 UTC 解析，JS 自动转本地时间
+        function formatTime(isoTimestamp) {
+            if (!isoTimestamp) return getNowFormatTime();
+            let ts = isoTimestamp;
+            // 裸 UTC（无 + / Z 标记）→ 补 Z 告知 JS 这是 UTC 时间
+            if (typeof ts === 'string' && ts.indexOf('+') === -1 && ts.indexOf('Z') === -1 && !ts.endsWith('Z')) {
+                ts += 'Z';
+            }
+            const d = new Date(ts);
+            if (isNaN(d.getTime())) return getNowFormatTime();
+            const pad = (n) => n.toString().padStart(2, '0');
+            return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        }
+
+        // 全局消息索引计数器（用于反馈定位）
+        let _msgIdxCounter = 0;
+
+        // 提交用户反馈 (up/down)
+        async function sendFeedback(btn, sessionId, feedback) {
+            if (!sessionId) return;
+            btn.disabled = true;
+            try {
+                const resp = await fetch(`${API}/feedback?session_id=${sessionId}&message_idx=0&feedback=${feedback}`, {
+                    method: "POST",
+                });
+                if (resp.ok) {
+                    // 视觉反馈：显示已选
+                    const parent = btn.parentElement;
+                    const allBtns = parent.querySelectorAll(".feedback-btn");
+                    allBtns.forEach(b => b.classList.remove("text-indigo-600", "bg-indigo-50"));
+                    btn.classList.add("text-indigo-600", "bg-indigo-50");
+                }
+            } catch (e) {
+                console.warn("反馈提交失败:", e);
+            }
+            btn.disabled = false;
+        }
+
+        // 大厂级圆角头像 + 额外点缀高精时分秒时间戳 (Premium Time Badge Bubbles)
+        // msgTimestamp: ISO 字符串或 null，null 则用当前时间
+        function addMessage(role, text, metadata = "", msgTimestamp = null) {
+            const chatBox = document.getElementById("chatBox");
+            const div = document.createElement("div");
+            div.className = "flex w-full gap-4.5 select-none " + (role === "user" ? "flex-row-reverse" : "flex-row");
+
+            // ── 头像介入 ──
+            const avatar = document.createElement("div");
+            avatar.className = "w-9.5 h-9.5 rounded-xl flex items-center justify-center shrink-0 shadow-sm border font-bold text-xs select-none " + 
+                (role === "user" 
+                    ? "bg-slate-100 text-slate-650 border-slate-205" 
+                    : "bg-indigo-600 text-white border-indigo-500 shadow-indigo-500/10");
+
+            if (role === "user") {
+                avatar.innerText = localUser ? localUser.slice(0, 1).toUpperCase() : "U";
+            } else if (role === "assistant") {
+                avatar.innerHTML = `<i data-lucide="duck" class="w-4.5 h-4.5 text-yellow-300 animate-bounce"></i>`;
+            } else if (role === "system") {
+                // 系统日志无需头像
+                const sysDiv = document.createElement("div");
+                sysDiv.className = "flex flex-col items-center justify-center w-full my-2 fadeIn select-none";
+                sysDiv.innerHTML = `
+                    <div class="bg-indigo-50 border border-indigo-100/50 text-[10px] text-indigo-700 px-3.5 py-1.5 rounded-xl font-mono scale-95 select-none text-center">
+                        ${text}
+                    </div>
+                `;
+                chatBox.appendChild(sysDiv);
+                chatBox.scrollTop = chatBox.scrollHeight;
+                lucide.createIcons();
+                return null;
+            }
+
+            div.appendChild(avatar);
+
+            // 气泡体 (Claude 3 在线高端排布)
+            const bubbleWrap = document.createElement("div");
+            bubbleWrap.className = "flex flex-col max-w-[70%] select-text " + (role === "user" ? "items-end" : "items-start");
+
+            const bubble = document.createElement("div");
+            bubble.className = "text-[13px] leading-relaxed px-4 py-3 rounded-2xl whitespace-pre-wrap " + 
+                (role === "user" 
+                    ? "bg-indigo-600 text-white rounded-tr-none bubble-user-shadow border-none" 
+                    : "bg-white text-slate-805 rounded-tl-none border border-slate-200 bubble-ai-shadow");
+
+            bubble.innerText = text;
+            bubbleWrap.appendChild(bubble);
+
+            // ── 智能时钟点缀细节（优先使用存储的时间，否则取当前时间）──
+            const displayTime = formatTime(msgTimestamp);
+            const finalMeta = metadata ? `${metadata} · ⏱️ ${displayTime}` : `⏱️ ${displayTime}`;
+
+            const metaSpan = document.createElement("span");
+            metaSpan.className = "text-[9px] text-slate-400 mt-1.5 px-0.5 font-mono leading-none select-none";
+            metaSpan.innerText = finalMeta;
+            bubbleWrap.appendChild(metaSpan);
+
+            // ── 反馈按钮 (仅 assistant 消息) ──
+            if (role === "assistant") {
+                const feedbackRow = document.createElement("div");
+                feedbackRow.className = "flex items-center gap-1 mt-0.5 px-0.5";
+                const fbUp = document.createElement("button");
+                fbUp.className = "feedback-btn text-[11px] text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 px-1.5 py-0.5 rounded-md transition-all";
+                fbUp.innerHTML = `👍`;
+                fbUp.title = "有帮助";
+                fbUp.onclick = () => sendFeedback(fbUp, activeSessionId, "up");
+                const fbDown = document.createElement("button");
+                fbDown.className = "feedback-btn text-[11px] text-slate-400 hover:text-rose-600 hover:bg-rose-50 px-1.5 py-0.5 rounded-md transition-all";
+                fbDown.innerHTML = `👎`;
+                fbDown.title = "没帮助";
+                fbDown.onclick = () => sendFeedback(fbDown, activeSessionId, "down");
+                feedbackRow.appendChild(fbUp);
+                feedbackRow.appendChild(fbDown);
+                bubbleWrap.appendChild(feedbackRow);
+            }
+
+            div.appendChild(bubbleWrap);
+            chatBox.appendChild(div);
+            
+            // 阻密顺滑自动触底！
+            chatBox.scrollTop = chatBox.scrollHeight;
+            lucide.createIcons();
+            return bubble; 
+        }
+
+        // ─────────────── 👑 核心轻量化异步流读取 ───────────────
+        async function pushChatStream() {
+            const queryInput = document.getElementById("queryInput");
+            const sendBtn = document.getElementById("sendBtn");
+            const query = queryInput.value.trim();
+            if (!query) return;
+
+            queryInput.value = "";
+            sendBtn.disabled = true;
+            addMessage("user", query);
+
+            const assistantBubble = addMessage("assistant", "", "大嘴鸭正在分析意图...");
+            
+            const payload = { message: query };
+            if (activeSessionId) {
+                payload.session_id = activeSessionId;
+            }
+
+            try {
+                const response = await fetch(`${API}/chat/stream`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    assistantBubble.innerText = `❌ 云支持离线: ${response.status}`;
+                    return;
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder("utf-8");
+                let buffer = "";
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split("\n\n");
+                    
+                    buffer = lines.pop();
+
+                    for (const line of lines) {
+                        const cleanLine = line.trim().replace(/^data: /, "");
+                        if (!cleanLine) continue;
+
+                        try {
+                            const resData = jsonParseSafe(cleanLine);
+                            if (!resData) continue;
+
+                            if (resData.done) {
+                                updateHudConsole(resData);
+                                // 空气泡兜底：如果流结束了但没收到任何 token，替换占位文案
+                                if (assistantBubble && !assistantBubble.innerText.trim()) {
+                                    assistantBubble.innerText = "您好，我是大嘴鸭智能助理。请描述您的具体问题（如订单查询、退款申请等），我来帮您处理。";
+                                }
+                            } 
+                            else if (resData.error) {
+                                assistantBubble.innerText += `\n❌ 出错: ${resData.error}`;
+                            } 
+                            else if (resData.token) {
+                                assistantBubble.innerText += resData.token;
+                                document.getElementById("chatBox").scrollTop = document.getElementById("chatBox").scrollHeight;
+                            }
+                        } catch (e) {
+                            console.warn("解析 chunk 异常:", e);
+                        }
+                    }
+                }
+
+            } catch (e) {
+                assistantBubble.innerText = `❌ 后端无响应: ${e.message}。`;
+            } finally {
+                sendBtn.disabled = false;
+                queryInput.focus();
+            }
+        }
+
+        function jsonParseSafe(str) {
+            try { return JSON.parse(str); } catch (e) { return null; }
+        }
+
+        async function syncRestoreHistory(silent = false) {
+            try {
+                const resp = await fetch(`${API}/sessions/${activeSessionId}`);
+                if (!resp.ok) {
+                    cleanLocalStorageCache();
+                    return;
+                }
+                const data = await resp.json();
+                
+                if (!silent) {
+                    addMessage("system", `🔄 成功重新连结已持久化会话 (🆔 ${activeSessionId.slice(0, 12)}…)`);
+                }
+                
+                // 渲染历史所有 messages（传递存储的时间戳）
+                document.getElementById("chatBox").innerHTML = "";
+                addMessage("system", `🟢 会话连线就绪 · ⏱️ ${getNowFormatTime()}`);
+                
+                if (data.messages && data.messages.length > 0) {
+                    data.messages.forEach(m => {
+                        if (m.role === "user") {
+                            addMessage("user", m.content, "", m.timestamp || null);
+                        } else if (m.role === "assistant") {
+                            const isAutoGreeting = m.content.includes("尊贵的大嘴鸭会员");
+                            addMessage("assistant", m.content, isAutoGreeting ? "System Welcome" : "", m.timestamp || null);
+                        }
+                    });
+                } else {
+                    renderWelcomeScreen();
+                }
+
+                updateHudConsole(data);
+                
+                // 如果是挂起状态，开启轮询
+                if (data.status === "AWAITING_HUMAN") {
+                    startStatusPolling(activeSessionId);
+                } else {
+                    stopStatusPolling();
+                }
+
+            } catch (e) {
+                addMessage("system", `❌ 恢复会话报错: ${e.message}`);
+                cleanLocalStorageCache();
+            }
+        }
+
+        function cleanLocalStorageCache() {
+            stopStatusPolling();
+            localStorage.removeItem(LOCAL_STORAGE_KEY_SID);
+            localStorage.removeItem(LOCAL_STORAGE_KEY_USER);
+            activeSessionId = null;
+            localUser = null;
+            
+            // 重新显示登录 Mask 弹出框
+            document.getElementById("loginMask").classList.remove("hidden");
+            document.getElementById("usernameBadge").classList.add("hidden");
+            renderWelcomeScreen();
+        }
+
+        function confirmReset() {
+            if (confirm("确定要退出当前的会员连线，重置新开一局吗？")) {
+                cleanLocalStorageCache();
+            }
+        }
+
+        function updateHudConsole(data) {
+            document.getElementById("hudSessionId").innerText = data.session_id;
+            document.getElementById("hudUser").innerText = localUser ? localUser.toUpperCase() : "--";
+            document.getElementById("hudIntent").innerText = data.intent || "general";
+            document.getElementById("hudStatus").innerText = data.status;
+
+            const hitlGate = document.getElementById("hitlGateBar");
+            const hitlText = hitlGate.querySelector("span span");
+            const sendBtn = document.getElementById("sendBtn");
+            const queryInput = document.getElementById("queryInput");
+
+            if (data.status === "AWAITING_HUMAN") {
+                hitlGate.classList.remove("hidden");
+                sendBtn.disabled = true;
+                queryInput.blur();
+                
+                // 动态根据工单前缀或者会话的 intent 属性设置提示词
+                const intent = data.intent || "";
+                if (intent === "refund") {
+                    hitlText.innerText = "账户安全受保中：当前退款金额超过系统自动退款线，主管已收到高危审批指令，正在核定凭证...";
+                } else {
+                    hitlText.innerText = "主管正为您加急接入人工客服通道，正在审核相关合规凭证，请勿重复发送消息...";
+                }
+                
+                // 开启轮询
+                startStatusPolling(data.session_id);
+            } else {
+                hitlGate.classList.add("hidden");
+                sendBtn.disabled = false;
+                stopStatusPolling();
+            }
+        }
+
+        let hudOpen = false;
+        function toggleHud() {
+            const panel = document.getElementById("developerHud");
+            const btnText = document.getElementById("hudBtnText");
+            hudOpen = !hudOpen;
+            if (hudOpen) {
+                panel.classList.remove("hidden");
+                btnText.innerText = "折叠调试";
+            } else {
+                panel.classList.add("hidden");
+                btnText.innerText = "开启调试";
+            }
+        }
+    </script>
+</body>
+</html>

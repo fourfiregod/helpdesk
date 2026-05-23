@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>大嘴鸭 DarkDuck | 后勤主管工单控制后台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@450;500&family=Inter:wght@300;450;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); }
+        code, pre { font-family: 'Fira Code', monospace; }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        .active-session-card { border-left-width: 4px !important; border-left-color: #4f46e5 !important; background: #ffffff !important; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.08) !important; }
+    </style>
+</head>
+<body class="text-slate-705 min-h-screen flex flex-col overflow-hidden select-none">
+    <header class="border-b border-slate-200/80 bg-white/90 backdrop-blur-md px-6 py-4 flex items-center justify-between z-50 shadow-sm">
+        <div class="flex items-center gap-3">
+            <div class="bg-indigo-650 text-yellow-300 p-2.5 rounded-xl border border-indigo-500/10 shadow-sm shadow-indigo-500/20">
+                <i data-lucide="shield-check" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <h1 class="text-base font-bold text-slate-805 tracking-wider">DarkDuck 后勤工单与可观测性分析控制中枢</h1>
+                <p class="text-[10px] text-slate-400 font-mono font-medium">LANGGRAPH ACTIVE LOGGING & FINANCIAL TELEMETRY BOARD</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3 text-xs text-slate-500 font-mono select-none">
+            <span class="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 px-3 py-1 rounded-lg font-semibold">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+                <span>工单监听已就绪</span>
+            </span>
+        </div>
+    </header>
+
+    <!-- 📊 质量指标条 (Quality Metrics Bar) -->
+    <div id="metricsBar" class="px-6 py-2.5 bg-white border-b border-slate-200/60 flex items-center gap-6 text-xs">
+        <span class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">📊 质量看板</span>
+        <span>综合评分: <span id="mOverall" class="font-bold text-indigo-600">--</span></span>
+        <span>准确度: <span id="mAccuracy" class="font-bold text-emerald-600">--</span></span>
+        <span>有用度: <span id="mHelpfulness" class="font-bold text-sky-600">--</span></span>
+        <span class="text-slate-300">|</span>
+        <span>👍 <span id="mFeedbackUp" class="font-bold text-emerald-600">0</span></span>
+        <span>👎 <span id="mFeedbackDown" class="font-bold text-rose-600">0</span></span>
+        <span class="text-slate-300">|</span>
+        <span>评估次数: <span id="mEvalCount" class="font-bold text-slate-700">0</span></span>
+        <span>总花费: <span id="mTotalCost" class="font-mono text-amber-600 font-bold">$0</span></span>
+    </div>
+
+    <!-- 三栏式布局 -->
+    <div class="flex-1 flex overflow-hidden w-full max-w-[1900px] mx-auto p-6 gap-6">
+
+        <!-- 1. 左侧：活跃会话 -->
+        <aside class="w-80 flex flex-col bg-white border border-slate-250/60 rounded-2xl overflow-hidden shadow-md">
+            <div class="px-5 py-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between select-none">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="network" class="w-4 h-4 text-indigo-650"></i>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">实时活跃会话监测</h2>
+                </div>
+                <button onclick="pollSessionsList()" title="刷洗列表" class="text-slate-400 hover:text-slate-800 transition-all select-none">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+            <div id="sessionList" class="flex-1 p-3 overflow-y-auto space-y-2 text-xs bg-slate-50/50">
+                <div class="py-12 text-center text-slate-400 select-none font-sans">加载中...</div>
+            </div>
+        </aside>
+
+        <!-- 2. 中间：工单审批 -->
+        <main class="flex-grow flex flex-col bg-white border border-slate-250/60 rounded-2xl overflow-hidden shadow-md">
+            <div class="px-5 py-4 border-b border-slate-100 bg-slate-50 border-l-[4px] border-l-rose-500/80">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="users" class="w-4 h-4 text-rose-600"></i>
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-650">人机特许审核待办室</h2>
+                    </div>
+                    <span class="text-[10px] bg-rose-550/10 text-rose-600 border border-rose-500/10 px-2 py-0.5 rounded font-mono font-semibold animate-pulse">PENDING CLOCK-LISTENING</span>
+                </div>
+            </div>
+            <div class="flex-1 p-6 overflow-y-auto bg-slate-50/20">
+                <table class="w-full text-[12px] text-left border-collapse">
+                    <thead>
+                        <tr class="text-slate-450 border-b border-slate-150 select-none font-semibold uppercase tracking-wider text-[11px]">
+                            <th class="pb-3 w-1/5">⚖️ 工单流水</th>
+                            <th class="pb-3 w-1/5">对应顾客名</th>
+                            <th class="pb-3 w-1/5">会话标识</th>
+                            <th class="pb-3 w-1/6">工单类型</th>
+                            <th class="pb-3 w-1/8 text-right pr-6">退款金额</th>
+                            <th class="pb-3 w-1/4 text-center">⏳ 申请提交时间</th>
+                            <th class="pb-3 w-1/5 text-center">业务指令决策</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ticketListBody" class="divide-y divide-slate-100">
+                        <tr id="emptyTicketRow">
+                            <td colspan="7" class="py-16 text-center text-slate-450 select-none font-sans">
+                                <div class="flex flex-col items-center gap-2 opacity-60">
+                                    <i data-lucide="inbox" class="w-8 h-8 text-slate-400"></i>
+                                    <span>目前暂无 PENDING 等待审批的主管工单</span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+
+        <!-- 3. 右侧：Trace 审计 -->
+        <section class="w-[460px] flex flex-col bg-white border border-slate-250/60 rounded-2xl overflow-hidden shadow-md">
+            <div class="px-5 py-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between select-none">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="activity" class="w-4 h-4 text-indigo-600"></i>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-350">实时调用链 Trace / 审计看板</h2>
+                </div>
+                <span class="text-[10px] text-indigo-650 bg-indigo-500/10 font-bold border border-indigo-500/20 px-2 py-0.5 rounded font-mono select-none">
+                    Session 账单: $<span id="sessionTotalCost">0.000000</span>
+                </span>
+            </div>
+            <div class="flex-1 p-5 overflow-y-auto bg-slate-950/5 space-y-4 font-mono text-[11px] text-slate-655">
+                <div id="noSelectedSessionPrompt" class="py-20 text-slate-400 text-center select-none font-sans">
+                    <div class="flex flex-col items-center gap-2 opacity-70">
+                        <i data-lucide="radar" class="w-8 h-8 text-slate-400"></i>
+                        <span>请点击左侧监测会话<br>透视其全程 Token 审计与高精时轴</span>
+                    </div>
+                </div>
+                <div id="telemetryFlow" class="hidden space-y-3"></div>
+            </div>
+        </section>
+
+    </div>
+
+    <footer class="border-t border-slate-205 px-6 py-2 bg-white text-center text-[10px] text-slate-400 font-medium select-none">
+        大嘴鸭 DarkDuck Enterprise Console · AI 质量评估看板
+    </footer>
+
+    <script>
+        const API_HOST = "http://localhost:8000";
+        let chosenSessionId = null;
+        let sessionUserCache = {};
+
+        window.addEventListener("DOMContentLoaded", () => {
+            lucide.createIcons();
+            startPollLoop();
+        });
+
+        function startPollLoop() {
+            setInterval(() => {
+                fetchPendingTickets();
+                pollSessionsList();
+                pollMetrics();
+                if (chosenSessionId) fetchSessionTraceAudit(chosenSessionId);
+            }, 3000);
+            pollSessionsList();
+            fetchPendingTickets();
+            pollMetrics();
+        }
+
+        // ── 质量指标轮询 ──
+        async function pollMetrics() {
+            try {
+                const resp = await fetch(`${API_HOST}/metrics`);
+                if (!resp.ok) return;
+                const m = await resp.json();
+                document.getElementById("mOverall").innerText = m.avg_overall || "--";
+                document.getElementById("mAccuracy").innerText = m.avg_accuracy || "--";
+                document.getElementById("mHelpfulness").innerText = m.avg_helpfulness || "--";
+                document.getElementById("mFeedbackUp").innerText = m.feedback_up || 0;
+                document.getElementById("mFeedbackDown").innerText = m.feedback_down || 0;
+                document.getElementById("mEvalCount").innerText = m.total_evals || 0;
+                document.getElementById("mTotalCost").innerText = `$${(m.total_cost || 0).toFixed(6)}`;
+            } catch (e) { /* ignore */ }
+        }
+
+        async function pollSessionsList() {
+            try {
+                const resp = await fetch(`${API_HOST}/sessions`);
+                if (!resp.ok) return;
+                const sessions = await resp.json();
+                sessions.forEach(s => { if (s.user_id) sessionUserCache[s.session_id] = s.user_id; });
+                renderSessionList(sessions);
+            } catch (e) { /* ignore */ }
+        }
+
+        function renderSessionList(sessions) {
+            const list = document.getElementById("sessionList");
+            sessions.reverse();
+            if (sessions.length === 0) {
+                list.innerHTML = '<div class="py-12 text-center text-slate-400 select-none font-sans opacity-60"><i data-lucide="layers" class="w-6 h-6 mx-auto mb-1.5 text-slate-400"></i><span>暂无产生的活跃对局</span></div>';
+                lucide.createIcons();
+                return;
+            }
+            let html = "";
+            sessions.forEach(s => {
+                const sid = s.session_id;
+                let ct = "--:--:--";
+                if (s.updated_at) try { const d = new Date(s.updated_at); const p = n => n.toString().padStart(2,'0'); ct = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; } catch(e) {}
+                const u = s.user_id ? s.user_id.toUpperCase() : "未登录";
+                const act = (sid === chosenSessionId) ? "active-session-card border border-indigo-500/30 shadow-md font-semibold" : "bg-white border border-slate-200/60 hover:bg-slate-100/50 shadow-sm";
+                html += `<div onclick="selectSession('${sid}')" class="p-3.5 rounded-2xl cursor-pointer ${act} select-none transition-all flex flex-col gap-1.5">
+                    <div class="font-mono text-slate-800 flex items-center justify-between">
+                        <span class="select-all font-semibold cursor-text text-indigo-650">🆔 ${sid.slice(0,15)}…</span>
+                        <span class="w-2 h-2 rounded-full ${s.status === 'AWAITING_HUMAN' ? 'bg-rose-500 animate-pulse' : 'bg-indigo-500'}"></span>
+                    </div>
+                    <div class="flex items-center justify-between text-[9.5px] text-slate-500 font-sans mt-0.5">
+                        <span class="font-bold"><i data-lucide="user" class="w-3 h-3 text-sky-600 inline"></i> 👤 ${u}</span>
+                        <span class="flex items-center gap-0.5 text-indigo-600 font-semibold">⏱️ ${ct}</span>
+                    </div>
+                </div>`;
+            });
+            list.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        function selectSession(sessionId) {
+            chosenSessionId = sessionId;
+            document.getElementById("noSelectedSessionPrompt").classList.add("hidden");
+            document.getElementById("telemetryFlow").classList.remove("hidden");
+            pollSessionsList();
+            fetchSessionTraceAudit(sessionId);
+        }
+
+        async function fetchSessionTraceAudit(sessionId) {
+            try {
+                const resp = await fetch(`${API_HOST}/sessions/${sessionId}/traces`);
+                if (!resp.ok) return;
+                renderTelemetryFlow(await resp.json());
+            } catch (e) { /* ignore */ }
+        }
+
+        function renderTelemetryFlow(traces) {
+            const flow = document.getElementById("telemetryFlow");
+            flow.innerHTML = "";
+            if (traces.length === 0) {
+                flow.innerHTML = '<div class="py-12 text-slate-450 text-center select-none font-sans font-medium"><span>该会话尚未沉淀 Trace Spans</span></div>';
+                document.getElementById("sessionTotalCost").innerText = "0.000000";
+                return;
+            }
+            let cost = 0;
+            traces.forEach(t => {
+                cost += t.cost_usd;
+                const card = document.createElement("div");
+                card.className = `p-3.5 rounded-2xl border transition-all text-slate-700 select-none ${t.status === 'FAILED' ? 'bg-rose-50 border-rose-200 text-rose-700' : 'bg-white border-slate-200/80 shadow-sm'}`;
+                const tokenTag = (t.input_tokens || t.output_tokens) ? `<span class="bg-indigo-50 border border-indigo-100 text-indigo-650 px-1.5 py-0.5 rounded ml-1.5 text-[9px] font-semibold">Token: ${t.input_tokens}in / ${t.output_tokens}out</span>` : "";
+                const costTag = t.cost_usd > 0 ? `<span class="bg-amber-50 border border-amber-200 text-amber-600 font-bold px-1.5 py-0.5 rounded ml-1.5 font-mono text-[9px]">$${t.cost_usd.toFixed(6)}</span>` : "";
+                let sc = "--:--:--";
+                try { const d = new Date(t.start_time); const p = n => n.toString().padStart(2,'0'); sc = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; } catch(e) {}
+                card.innerHTML = `<div class="flex items-center justify-between text-slate-800 font-bold text-[11px] mb-2 font-mono">
+                    <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full ${t.status === 'FAILED' ? 'bg-rose-500 animate-ping' : 'bg-emerald-500'}"></span><span>🔍 ${t.span_name}</span></span>
+                    <span class="text-slate-500 font-normal">⏱️ ${t.latency_ms.toFixed(1)} ms</span>
+                </div>
+                <div class="flex items-center flex-wrap gap-y-1 text-[10px] text-slate-550 pt-2 border-t border-slate-100 select-none leading-tight font-medium">
+                    <span class="mr-1 text-slate-400">ID:</span><span class="select-all cursor-text font-semibold text-indigo-600">${t.trace_id.slice(0,12)}…</span>
+                    ${tokenTag}${costTag}<span class="ml-auto text-slate-400 text-[9px] font-sans">⏱️ ${sc}</span>
+                </div>`;
+                if (t.error_message) {
+                    const err = document.createElement("pre");
+                    err.className = "mt-2 p-2 bg-rose-50 border border-rose-100 text-[9px] text-rose-600 rounded-lg overflow-x-auto whitespace-pre-wrap select-all font-mono leading-relaxed";
+                    err.innerText = t.error_message;
+                    card.appendChild(err);
+                }
+                flow.appendChild(card);
+            });
+            document.getElementById("sessionTotalCost").innerText = cost.toFixed(6);
+        }
+
+        async function fetchPendingTickets() {
+            try {
+                const resp = await fetch(`${API_HOST}/tickets?status=PENDING`);
+                if (!resp.ok) return;
+                renderTicketTable(await resp.json());
+            } catch (e) { /* ignore */ }
+        }
+
+        function renderTicketTable(tickets) {
+            const tbody = document.getElementById("ticketListBody");
+            const old = tbody.querySelectorAll("tr:not(#emptyTicketRow)");
+            old.forEach(r => r.remove());
+            const emptyRow = document.getElementById("emptyTicketRow");
+            if (tickets.length === 0) { emptyRow.classList.remove("hidden"); return; }
+            emptyRow.classList.add("hidden");
+            tickets.forEach(t => {
+                const tr = document.createElement("tr");
+                tr.className = "border-b border-slate-100 hover:bg-slate-50 text-slate-600 transition-colors select-none";
+                const amt = t.details.refund_amount ? `$${t.details.refund_amount.toFixed(2)}` : "--";
+                let ct = "--";
+                try { const d = new Date(t.created_at); const p=n=>n.toString().padStart(2,'0'); ct=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; } catch(e) {}
+                const u = (sessionUserCache[t.session_id] || "未登录顾客").toUpperCase();
+                tr.innerHTML = `<td class="py-3 px-1 font-mono text-slate-800 font-semibold select-none"><span class="w-1.5 h-1.5 rounded-full ${t.ticket_type==='refund_approval'?'bg-amber-450 animate-pulse':'bg-indigo-550'} inline-block mr-1"></span><span class="select-all cursor-text text-indigo-650">${t.ticket_id}</span></td>
+                    <td class="py-3 px-1 text-slate-700 font-bold select-all">👤 ${u}</td>
+                    <td class="py-3 px-1 font-mono text-slate-500 select-none"><span class="select-all cursor-text text-slate-650">${t.session_id.slice(0,12)}…</span></td>
+                    <td class="py-3 px-1 text-slate-600"><span class="text-[10px] bg-slate-100 text-slate-600 border border-slate-205 px-2 py-0.5 rounded font-medium">${t.ticket_type==='refund_approval'?'大额特批':'服务投诉'}</span></td>
+                    <td class="py-3 px-1 font-bold text-amber-500 text-right pr-6 font-mono">${amt}</td>
+                    <td class="py-3 px-1 text-slate-450 font-mono text-center text-[11px]">⏱️ ${ct}</td>
+                    <td class="py-3 px-1 text-center"><button onclick="approveTicket('${t.ticket_id}')" class="bg-indigo-650 hover:bg-indigo-500 text-white font-semibold text-[10px] px-3.5 py-1.5 rounded-lg shadow-sm transition-all active:scale-90">同意通过</button>
+                    <button onclick="rejectTicket('${t.ticket_id}')" class="bg-white border border-slate-250 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-slate-505 font-semibold text-[10px] px-3.5 py-1.5 rounded-lg transition-all active:scale-90 ml-1">驳回</button></td>`;
+                tbody.appendChild(tr);
+            });
+            lucide.createIcons();
+        }
+
+        async function approveTicket(ticketId) {
+            try { const r = await fetch(`${API_HOST}/tickets/${ticketId}/approve`,{method:"POST"}); if(!r.ok)return; if(chosenSessionId) fetchSessionTraceAudit(chosenSessionId); fetchPendingTickets(); } catch(e) { alert("批准异常: "+e.message); }
+        }
+        async function rejectTicket(ticketId) {
+            try { const r = await fetch(`${API_HOST}/tickets/${ticketId}/reject`,{method:"POST"}); if(!r.ok)return; if(chosenSessionId) fetchSessionTraceAudit(chosenSessionId); fetchPendingTickets(); } catch(e) { alert("驳回异常: "+e.message); }
+        }
+    </script>
+</body>
+</html>
